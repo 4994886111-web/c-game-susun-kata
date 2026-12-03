@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Country Scramble</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#E9EEF0;--panel:#fff;--ink:#0F2A33;--mute:#5B727B;--line:#B5C5CA;--tile:#0F2A33;--tilefg:#F4F7F8;--fill:#F2B632;--fillfg:#2A1B00;--good:#1E8E5A;--bad:#C8384A;--f:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0C171B;--panel:#14252B;--ink:#E6F0F2;--mute:#8FA6AE;--line:#3A5560;--tile:#27404A;--tilefg:#F4F7F8;--good:#4CC38A;--bad:#F0707F;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0C171B;--panel:#14252B;--ink:#E6F0F2;--mute:#8FA6AE;--line:#3A5560;--tile:#27404A;--tilefg:#F4F7F8;--good:#4CC38A;--bad:#F0707F;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 var(--f)}
+main{max-width:520px;margin:0 auto;padding:20px 16px 32px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font:700 22px/1.2 var(--f);margin:0}
+h2{font:700 28px/1.2 var(--f);margin:0 0 8px}
+.stats{display:flex;gap:12px;align-items:center;font-weight:700}
+#lives{display:flex;gap:5px}
+#lives b{width:12px;height:12px;border-radius:50%;border:2px solid var(--bad);box-sizing:border-box}
+#lives b.on{background:var(--bad)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:14px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--good);transition:width .3s}
+.mute{color:var(--mute);font-size:14px;margin:0}
+.card{background:var(--panel);border-radius:14px;padding:20px 14px;margin-top:14px;text-align:center}
+.hint{margin:0 0 18px;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}
+.gap{width:14px}
+.tile{width:clamp(30px,9vw,42px);height:clamp(38px,11vw,52px);border:2px solid transparent;border-radius:6px;background:var(--tile);color:var(--tilefg);font:700 22px/1 var(--f);padding:0;cursor:pointer}
+.tile:disabled{opacity:.25;cursor:default}
+.slot{background:transparent;border:2px dashed var(--line);color:var(--ink)}
+.slot.f{background:var(--fill);color:var(--fillfg);border:2px solid var(--fill)}
+.slot.ok{background:var(--good);border-color:var(--good);color:#fff}
+.slot.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+#msg{min-height:48px;margin:12px 0 0;font-size:15px}
+#msg.good{color:var(--good)}#msg.bad{color:var(--bad)}
+.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+button.b{font:700 16px var(--f);padding:12px 20px;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.b.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.b:disabled{opacity:.35;cursor:default}
+button:focus-visible{outline:3px solid var(--fill);outline-offset:2px}
+.big{font:700 48px/1 var(--f);margin:12px 0}
+@media (prefers-reduced-motion:no-preference){.shake{animation:sh .35s}@keyframes sh{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}}
+</style></head>
+<body><main>
+<header><h1>Country Scramble</h1><div class="stats"><span id="score">0 pts</span><span id="lives" aria-label="Lives"></span></div></header>
+
+<section id="intro" class="card">
+<h2>Unscramble the country</h2>
+<p>100 countries. 3 lives. Each mistake costs a life and unlocks a new hint.</p>
+<div class="btns"><button class="b" id="start">Start game</button></div>
+</section>
+
+<section id="game" hidden>
+<div class="bar"><i id="bar"></i></div>
+<p class="mute" id="count"></p>
+<div class="card">
+<p class="hint" id="hint"></p>
+<div class="row" id="slots"></div>
+<div class="row" id="tiles"></div>
+<p id="msg" role="status"></p>
+<div class="btns" id="playbtns">
+<button class="b" id="check">Check</button>
+<button class="b ghost" id="clear">Clear</button>
+<button class="b ghost" id="shuf">Shuffle</button>
+</div>
+<div class="btns"><button class="b" id="next" hidden>Next country</button></div>
+</div>
+</section>
+
+<section id="end" class="card" hidden>
+<h2>Final score</h2>
+<div class="big" id="final"></div>
+<p id="summary"></p>
+<div class="btns"><button class="b" id="again">Play again</button></div>
+</section>
+</main>
+<script>
+const RAW="Japan|A|Tokyo;China|A|Beijing;India|A|New Delhi;Indonesia|A|Jakarta;Thailand|A|Bangkok;Vietnam|A|Hanoi;Malaysia|A|Kuala Lumpur;Philippines|A|Manila;Singapore|A|Singapore;South Korea|A|Seoul;Pakistan|A|Islamabad;Bangladesh|A|Dhaka;Nepal|A|Kathmandu;Mongolia|A|Ulaanbaatar;Iran|A|Tehran;Iraq|A|Baghdad;Turkey|A|Ankara;Saudi Arabia|A|Riyadh;Israel|A|Jerusalem;Jordan|A|Amman;Cambodia|A|Phnom Penh;Laos|A|Vientiane;Sri Lanka|A|Colombo;Kazakhstan|A|Astana;Qatar|A|Doha;Afghanistan|A|Kabul;Myanmar|A|Naypyidaw;Lebanon|A|Beirut;Oman|A|Muscat;France|E|Paris;Germany|E|Berlin;Italy|E|Rome;Spain|E|Madrid;Portugal|E|Lisbon;Netherlands|E|Amsterdam;Belgium|E|Brussels;Switzerland|E|Bern;Austria|E|Vienna;Sweden|E|Stockholm;Norway|E|Oslo;Finland|E|Helsinki;Denmark|E|Copenhagen;Poland|E|Warsaw;Greece|E|Athens;Ireland|E|Dublin;Hungary|E|Budapest;Czechia|E|Prague;Ukraine|E|Kyiv;Romania|E|Bucharest;Croatia|E|Zagreb;Iceland|E|Reykjavik;Serbia|E|Belgrade;Bulgaria|E|Sofia;United Kingdom|E|London;Egypt|F|Cairo;Nigeria|F|Abuja;Kenya|F|Nairobi;Ethiopia|F|Addis Ababa;Ghana|F|Accra;Morocco|F|Rabat;Algeria|F|Algiers;Tunisia|F|Tunis;Tanzania|F|Dodoma;Uganda|F|Kampala;Senegal|F|Dakar;South Africa|F|Pretoria;Angola|F|Luanda;Zambia|F|Lusaka;Zimbabwe|F|Harare;Madagascar|F|Antananarivo;Sudan|F|Khartoum;Namibia|F|Windhoek;Rwanda|F|Kigali;Libya|F|Tripoli;United States|N|Washington, D.C.;Canada|N|Ottawa;Mexico|N|Mexico City;Cuba|N|Havana;Jamaica|N|Kingston;Panama|N|Panama City;Costa Rica|N|San Jose;Guatemala|N|Guatemala City;Honduras|N|Tegucigalpa;Haiti|N|Port-au-Prince;Brazil|S|Brasilia;Argentina|S|Buenos Aires;Chile|S|Santiago;Peru|S|Lima;Colombia|S|Bogota;Venezuela|S|Caracas;Ecuador|S|Quito;Bolivia|S|Sucre;Paraguay|S|Asuncion;Uruguay|S|Montevideo;Guyana|S|Georgetown;Suriname|S|Paramaribo;Australia|O|Canberra;New Zealand|O|Wellington;Fiji|O|Suva;Papua New Guinea|O|Port Moresby";
+const C=RAW.split(";").map(s=>{const[n,c,k]=s.split("|");return{n,c,k}});
+const CONT={A:"Asia",E:"Europe",F:"Africa",N:"North America",S:"South America",O:"Oceania"};
+const $=id=>document.getElementById(id);
+let q,pos,score,lives,hl,tiles,order,placed,phase,right,msgT="",msgC="";
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const show=id=>["intro","game","end"].forEach(x=>$(x).hidden=x!==id);
+const cur=()=>q[pos];
+const word=()=>cur().n.replace(/ /g,"").toUpperCase();
+function start(){q=shuf(C);pos=0;score=0;lives=3;right=0;show("game");pick()}
+function pick(){
+  hl=0;placed=[];phase="play";msgT="";msgC="";
+  const w=word();
+  tiles=w.split("").map((ch,id)=>({id,ch}));
+  order=shuf(tiles);
+  for(let t=0;t<30&&order.map(o=>o.ch).join("")===w;t++)order=shuf(tiles);
+  render();
+}
+function hintText(){
+  const c=cur(),w=word();
+  let t="Continent: "+CONT[c.c]+". "+w.length+" letters.";
+  if(hl>=1)t+=" Starts with "+w[0]+".";
+  if(hl>=2)t+=" Its capital starts with "+c.k[0]+".";
+  return t;
+}
+function render(){
+  const w=word(),n=cur().n;
+  $("score").textContent=score+" pts";
+  $("lives").innerHTML=[0,1,2].map(i=>'<b class="'+(i<lives?"on":"")+'"></b>').join("");
+  $("count").textContent="Country "+(pos+1)+" of "+C.length;
+  $("bar").style.width=(pos/C.length*100)+"%";
+  $("hint").textContent=hintText();
+  let k=0;
+  $("slots").innerHTML=n.split("").map(ch=>{
+    if(ch===" ")return '<span class="gap"></span>';
+    const id=placed[k],f=id!==undefined;
+    const cls="tile slot"+(f?" f":"")+(phase==="correct"?" ok":"")+(phase==="lost"?" bad":"");
+    const h='<button class="'+cls+'" data-k="'+k+'" aria-label="'+(f?"Remove "+tiles[id].ch:"Empty slot")+'">'+(f?tiles[id].ch:"")+'</button>';
+    k++;return h;
+  }).join("");
+  $("tiles").innerHTML=order.map(t=>'<button class="tile" data-id="'+t.id+'"'+(placed.includes(t.id)||phase!=="play"?" disabled":"")+'>'+t.ch+'</button>').join("");
+  $("msg").textContent=msgT;$("msg").className=msgC;
+  $("check").disabled=placed.length!==w.length||phase!=="play";
+  $("playbtns").hidden=phase!=="play";
+  $("next").hidden=phase==="play";
+  $("next").textContent=(phase==="lost"||pos===C.length-1)?"See results":"Next country";
+}
+function check(){
+  if(phase!=="play")return;
+  const guess=placed.map(i=>tiles[i].ch).join("");
+  if(guess===word()){
+    const p=Math.max(4,10-3*hl),c=cur();
+    score+=p;right++;phase="correct";
+    msgT="Correct! +"+p+" pts. Fun fact: the capital of "+(/^(United|Netherlands|Philippines)/.test(c.n)?"the ":"")+c.n+" is "+c.k+".";msgC="good";
+    render();
+  }else{
+    lives--;hl=Math.min(hl+1,2);placed=[];
+    if(lives<=0){phase="lost";placed=tiles.map(t=>t.id);msgT="Out of lives. The answer was "+cur().n+".";msgC="bad"}
+    else{msgT="Not quite. A new hint is unlocked.";msgC="bad"}
+    render();
+    const s=$("slots");s.classList.remove("shake");void s.offsetWidth;s.classList.add("shake");
+  }
+}
+function goNext(){
+  if(phase==="lost"||pos===C.length-1){end();return}
+  pos++;pick();
+}
+function end(){
+  show("end");
+  $("final").textContent=score+" pts";
+  $("lives").innerHTML="";
+  $("summary").textContent="You solved "+right+" of "+C.length+" countries"+(right===C.length?". A perfect run!":". Play again to beat your score.");
+}
+$("start").onclick=start;$("again").onclick=start;
+$("check").onclick=check;$("next").onclick=goNext;
+$("clear").onclick=()=>{if(phase==="play"){placed=[];render()}};
+$("shuf").onclick=()=>{if(phase==="play"){order=shuf(tiles);render()}};
+$("tiles").onclick=e=>{
+  const b=e.target.closest("button");
+  if(!b||phase!=="play"||placed.length>=word().length)return;
+  placed.push(+b.dataset.id);render();
+};
+$("slots").onclick=e=>{
+  const b=e.target.closest("button");
+  if(!b||phase!=="play")return;
+  const k=+b.dataset.k;
+  if(k<placed.length){placed.splice(k,1);render()}
+};
+document.addEventListener("keydown",e=>{
+  if($("game").hidden||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==="Enter"){
+    if(phase==="play"){if(placed.length===word().length)check()}else goNext();
+    e.preventDefault();return;
+  }
+  if(phase!=="play")return;
+  if(e.key==="Backspace"){placed.pop();render();return}
+  if(/^[a-zA-Z]$/.test(e.key)&&placed.length<word().length){
+    const ch=e.key.toUpperCase();
+    const t=order.find(t=>t.ch===ch&&!placed.includes(t.id));
+    if(t){placed.push(t.id);render()}
+  }
+});
+</script></body></html>
